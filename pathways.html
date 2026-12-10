@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>代谢通路图</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>代谢通路图谱</h1>
+    <nav>
+      <a href="index.html">词典</a>
+      <a href="pathways.html" class="active">通路图</a>
+    </nav>
+  </header>
+
+  <div class="pathway-wrap">
+    <div class="cy-area">
+      <div id="cy"></div>
+      <div class="legend" id="legend"></div>
+      <button id="resetBtn" class="btn-reset">重置视图</button>
+    </div>
+    <aside class="info-panel" id="infoPanel">
+      <div class="hint">点击图中的节点查看词条，点击空白处重置。<br><br>这是 acetyl-CoA 枢纽的局部示意，展示它如何把糖酵解、β-氧化、氨基酸分解与 TCA、脂肪酸合成、酮体、胆固醇连接起来。</div>
+    </aside>
+  </div>
+
+  <script src="data/terms.js"></script>
+  <script src="data/pathways.js"></script>
+  <script src="js/pathway.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>代谢通路词典</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>代谢通路图谱</h1>
+    <nav>
+      <a href="index.html" class="active">词典</a>
+      <a href="pathways.html">通路图</a>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <input type="text" id="search" class="search-box" placeholder="搜索英文 / 中文 / 缩写…">
+      <div class="filters" id="filters"></div>
+      <div class="letter-nav" id="letterNav"></div>
+      <ul class="term-list" id="termList"></ul>
+    </aside>
+    <main class="detail" id="detail">
+      <div class="empty">从左侧选择一个词条，或用搜索框查找。<br><br>这里不是一份死文档：每个词条都能点进它参与的每条通路，也能跳回整张通路图。</div>
+    </main>
+  </div>
+
+  <script src="data/terms.js"></script>
+  <script src="data/pathways.js"></script>
+  <script src="js/dictionary.js"></script>
+</body>
+</html>
