@@ -8,8 +8,8 @@
   const pathwayById = {};
   pathways.forEach(p => (pathwayById[p.id] = p));
 
-  const CATEGORY_LABELS = { metabolite: "代谢物", enzyme: "酶", cofactor: "辅因子/辅酶", reaction: "反应" };
-  const CATEGORY_COLORS = { metabolite: "#3b82f6", enzyme: "#10b981", cofactor: "#d97706", reaction: "#64748b" };
+  const CATEGORY_LABELS = { metabolite: "代谢物", enzyme: "酶", cofactor: "辅因子/辅酶", reaction: "反应", regulator: "别构调节物" };
+  const CATEGORY_COLORS = { metabolite: "#3b82f6", enzyme: "#10b981", cofactor: "#d97706", reaction: "#64748b", regulator: "#8b5cf6" };
 
   // 按英文名排序
   const sorted = [...terms].sort((a, b) => a.en.localeCompare(b.en, "en"));
@@ -26,7 +26,7 @@
 
   // ---------- 分类筛选 ----------
   function buildFilters() {
-    ["all", "metabolite", "enzyme", "cofactor", "reaction"].forEach(c => {
+    ["all", "metabolite", "enzyme", "cofactor", "reaction", "regulator"].forEach(c => {
       const b = document.createElement("button");
       b.className = "chip" + (c === "all" ? " active" : "");
       b.dataset.cat = c;

@@ -25,6 +25,7 @@
 
     <!-- 中间：通路图 -->
     <div class="cy-area">
+      <div class="pathway-filters" id="pathwayFilters"></div>
       <div id="cy"></div>
       <div class="legend" id="legend"></div>
       <button id="resetBtn" class="btn-reset">重置视图</button>
@@ -32,7 +33,7 @@
 
     <!-- 右侧：词条详情 -->
     <aside class="info-panel" id="infoPanel">
-      <div class="hint">在左侧点击任意词条，图中会高亮与它相关的所有节点（它参与的反应、催化的酶、相连的物质）。<br><br>也可直接点击图中的节点。<br><br>当前图是完整的糖酵解（10 步反应）+ 一步丙酮酸脱氢酶（PDH）连到乙酰辅酶A。</div>
+      <div class="hint">每个酶和它催化的反应已合并为一个绿色步骤框，点开可看反应方程式。紫色框是别构调节物：绿色箭头=别构激活，红色 T 形平头线=别构抑制。<br><br>PFK-1：ATP、柠檬酸抑制，AMP、ADP、F-2,6-BP 激活；丙酮酸激酶（PK）：ATP、乙酰辅酶A、长链脂肪酸抑制，F-1,6-BP 激活；己糖激酶（HK）：G6P 反馈抑制。<br><br>点击左侧词条可高亮相关节点；当前图是完整糖酵解（10 步）+ 一步 PDH 连到乙酰辅酶A。</div>
     </aside>
   </div>
 
