@@ -16,14 +16,23 @@
     </nav>
   </header>
 
-  <div class="pathway-wrap">
+  <div class="graph-layout">
+    <!-- 左侧：可搜索的词条列表，点击后图中高亮相关节点 -->
+    <aside class="term-sidebar">
+      <input type="text" id="search" class="search-box" placeholder="搜索词条…">
+      <ul class="term-list" id="termList"></ul>
+    </aside>
+
+    <!-- 中间：通路图 -->
     <div class="cy-area">
       <div id="cy"></div>
       <div class="legend" id="legend"></div>
       <button id="resetBtn" class="btn-reset">重置视图</button>
     </div>
+
+    <!-- 右侧：词条详情 -->
     <aside class="info-panel" id="infoPanel">
-      <div class="hint">点击图中的节点查看词条，点击空白处重置。<br><br>这是 acetyl-CoA 枢纽的局部示意，展示它如何把糖酵解、β-氧化、氨基酸分解与 TCA、脂肪酸合成、酮体、胆固醇连接起来。</div>
+      <div class="hint">在左侧点击任意词条，图中会高亮与它相关的所有节点（它参与的反应、催化的酶、相连的物质）。<br><br>也可直接点击图中的节点。<br><br>当前图是完整的糖酵解（10 步反应）+ 一步丙酮酸脱氢酶（PDH）连到乙酰辅酶A。</div>
     </aside>
   </div>
 
