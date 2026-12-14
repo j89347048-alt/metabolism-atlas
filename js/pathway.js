@@ -583,7 +583,7 @@ stack.push(i);seen.add(t);visit(t,d-1);seen.delete(t);stack.pop()
 }}
 let min=dist.get(a)
 for(let d=min;d<=min+10&&out.length<8&&budget>0;d++)visit(a,d)
-if(a==='Glucose'&&b==='Pyruvate'&&arr.every(i=>i<=10))return [[0,1,2,3,4,5,6,7,8],[0,1,2,9,10,4,5,6,7,8],...out.filter(p=>p.some(i=>i>10)&&!p.some(i=>E[i].m===14||E[i].m===16))].slice(0,8);return out
+if(b==='Pyruvate'&&a==='Glucose')return [[0,1,2,3,4,5,6,7,8],[0,1,2,9,10,4,5,6,7,8],...out.filter(p=>p.some(i=>i>10)&&!p.some(i=>E[i].m===14||E[i].m===16))].slice(0,8);return out
 }
 function displayWay(i){
 cursor=(i+ways.length)%ways.length;trail=ways[cursor];sel='';draw();detail()
@@ -602,6 +602,7 @@ let paths=findWays(a,b)
 if(paths.length){ways=paths;originKey=a;endKey=b;$('pair').close();displayWay(0);return}}
 $('msg').textContent='No directed path found. Choose two different mapped metabolites.'
 }
+
 
 
 $('metabolites').innerHTML=Object.keys(N).map(k=>'<option value="'+esc(en(k))+'">').join('')
@@ -653,7 +654,7 @@ let edges=E.filter(v=>v.m===q),ids=[...new Set(edges.flatMap(v=>v.rows.map(t=>+t
 if(!ids.length&&!plans[q])return '<div class="state"><b>能量账单</b><p>这组关系没有可配平的完整反应，不能据此计算净收支。</p></div>';return bill(plans[q]||ids,({1:'每个葡萄糖',2:'两个丙酮酸 · PEPCK-M',3:'氧化段一次',4:'一轮循环',6:'一轮 β 氧化',10:'每个尿素'})[q]||'各已记录反应各一次，非生理净通量',plans[q]?0:edges.filter(v=>!v.rows.length).length)
 }
 function pathBill(a,b,arr){
-if(a==='Glucose'&&b==='Pyruvate')return planBill(1)
+if(a==='Glucose'&&b==='Pyruvate'&&arr.every(i=>i<=10))return planBill(1)
 if(a==='Pyruvate'&&b==='Glucose'&&arr.includes(28))return planBill(2)
 let k=a,nums=[],skip=0,prev
 for(let i of arr){let v=E[i],reverse=v.b===k;k=reverse?v.a:v.b
