@@ -513,7 +513,7 @@ let t=terms[id];if(!t)return ''
 return '<h3>数据库关联 · '+esc(t[1])+'</h3><p>以下为原图记录，部分为概括关系，未逐条复核。</p>'+links.filter(r=>r[8]===id||r[9]===id).map(r=>button(r[0],r[2]+' → '+r[4])).join('')
 }
 let trail=[],start='',routeInfo=-2
-function detail(){
+function detail(){if(trail.length&&ways[cursor]===trail){info.innerHTML=routePanel();info.scrollTop=0;return}
 let h=''
 if(trail.length)h='<h2>查询路径</h2>'+trail.map(i=>button(i,en(E[i].a)+' → '+en(E[i].b)+' · '+E[i].abbr)).join('')
 else if(sel===''){
@@ -523,7 +523,7 @@ if(q<0)h+='<h3>定位通路</h3>'+groups.map((t,i)=>button(':'+i,t)).join('')
 else h+='<h3>本区域反应</h3>'+E.map((v,i)=>(v.m===q||q===2&&v.m===1&&v.rev&&i<11)?button(i,rowRef(i)+' · '+v.zh):'').join('')+'<details><summary>原图关联记录</summary>'+links.filter(r=>r[1]===groups[q]).map(r=>button(r[0],r[2]+' → '+r[4])).join('')+'</details>'
 }else if(typeof sel==='string'){
 let id=termId(sel),n=N[sel],t=terms[id]
-h='<small>'+esc(en(sel))+'</small><h2>'+esc(t?.[1]||n.zh)+'</h2><button onclick="start=sel;pair()">从这里查路径</button><p>按 [ 或 ] 定位所属通路。</p>'+Array.from(new Set(E.filter(v=>related(v,sel)).map(v=>v.m))).map(j=>button(':'+j,groups[j])).join('')+'<h3>关联反应</h3>'+E.map((v,i)=>related(v,sel)?button(i,en(v.a)+' → '+en(v.b)+' · '+v.abbr):'').join('')+termInfo(id)
+h='<small>'+esc(en(sel))+'</small><h2>'+esc(t?.[1]||n.zh)+'</h2><button onclick="start=sel;pair()">从这里查路径</button><p>点击下方通路名称即可定位。也可按左方括号键（[）切到上一条，按右方括号键（]）切到下一条。</p>'+Array.from(new Set(E.filter(v=>related(v,sel)).map(v=>v.m))).map(j=>button(':'+j,groups[j])).join('')+'<h3>关联反应</h3>'+E.map((v,i)=>related(v,sel)?button(i,en(v.a)+' → '+en(v.b)+' · '+v.abbr):'').join('')+termInfo(id)
 }else{
 let v=E[sel]
 h='<small>'+english[v.m]+' · '+esc(v.abbr)+'</small>'+(ports[sel]?'<p>'+ports[sel]+'</p>':'')+v.rows.map(card).join('')+(v.raw.length?'<p>以下关联来自原图记录，未逐条核实。</p>'+v.raw.map(srcOf).join(''):'')+button(v.a,'← '+en(v.a))+button(v.b,'→ '+en(v.b))+termInfo(termId(v.abbr))
@@ -567,18 +567,43 @@ $('areas').innerHTML='<option value="-2">Central metabolism</option><option valu
 $('areas').onchange=e=>jump(e.target.value)
 $('routes').innerHTML=[-2,-1,...english.map((_,i)=>i)].map(i=>'<button data-area="'+i+'" onclick="jump('+i+')">'+(i===-2?'Central metabolism':i===-1?'Whole map':english[i])+'</button>').join('')
 function pair(){closeHub();$('fromN').value=start?en(start):'';$('msg').textContent='';$('pair').showModal()}
-$('findPair').onclick=()=>{
-let keys=['fromN','toN'].map(k=>Object.keys(N).find(t=>same(en(t),$(k).value.trim()))),[a,b]=keys
-if(a&&b&&a!==b){
-let q=[[a,[]]],seen=new Set([a])
-for(let [k,arr] of q){if(k===b){
-trail=arr;sel='';$('pair').close();draw();detail();info.innerHTML=pathBill(a,b,arr)+info.innerHTML
-let p=arr.flatMap(i=>[N[E[i].a],N[E[i].b],{x:E[i].lx,y:E[i].ly}]),xx=p.map(p=>p.x),yy=p.map(p=>p.y),l=Math.min(...xx),u=Math.min(...yy)
-return frameView([l-150,u-115,Math.max(...xx)-l+300,Math.max(...yy)-u+230])}
-E.forEach((v,i)=>{let t=v.a===k?v.b:v.b===k&&v.rev?v.a:null;if(t&&!v.ctrl&&!seen.has(t)){seen.add(t);q.push([t,arr.concat(i)])}})
+let ways=[],cursor=0,originKey,endKey
+function findWays(a,b){
+let dist=new Map([[b,0]]),adj={},rev={}
+E.forEach((v,i)=>{if(v.ctrl)return
+function edge(s,t){(adj[s]??=[]).push([t,i]);(rev[t]??=[]).push(s)}
+edge(v.a,v.b);if(v.rev)edge(v.b,v.a)})
+for(let [k,d] of dist)for(let from of rev[k]||[])if(!dist.has(from))dist.set(from,d+1)
+let out=[],budget=75000,seen=new Set([a]),stack=[]
+function visit(k,d){
+if(--budget<=0||out.length>=8)return
+if(k===b){if(!d)out.push(stack.slice());return}
+for(let [t,i] of adj[k]||[])if(!seen.has(t)&&dist.get(t)<d){
+stack.push(i);seen.add(t);visit(t,d-1);seen.delete(t);stack.pop()
 }}
-$('msg').textContent='No directed path on the map. Choose two mapped metabolites.'
+let min=dist.get(a)
+for(let d=min;d<=min+10&&out.length<8&&budget>0;d++)visit(a,d)
+if(a==='Glucose'&&b==='Pyruvate'&&arr.every(i=>i<=10))return [[0,1,2,3,4,5,6,7,8],[0,1,2,9,10,4,5,6,7,8],...out.filter(p=>p.some(i=>i>10)&&!p.some(i=>E[i].m===14||E[i].m===16))].slice(0,8);return out
 }
+function displayWay(i){
+cursor=(i+ways.length)%ways.length;trail=ways[cursor];sel='';draw();detail()
+let pts=trail.flatMap(j=>[N[E[j].a],N[E[j].b],{x:E[j].lx,y:E[j].ly}]),xx=pts.map(p=>p.x),yy=pts.map(p=>p.y),l=Math.min(...xx),u=Math.min(...yy)
+frameView([l-150,u-115,Math.max(...xx)-l+300,Math.max(...yy)-u+230])
+}
+function routePanel(){
+let k=originKey
+let steps=trail.map(i=>{let a=k,v=E[i];k=v.a===k?v.b:v.a;return button(i,en(a)+' → '+en(k)+' · '+v.abbr)}).join('')
+return '<div class="state"><b>'+en(originKey)+' → '+en(endKey)+'</b><p>路径 '+(cursor+1)+' / '+ways.length+' · '+trail.length+' 步</p>'+(ways.length>1?'<div class="atoms"><button onclick="displayWay(cursor-1)">← 上一条</button><button onclick="displayWay(cursor+1)">下一条 →</button></div>':'')+'<small>列出至多 8 条无环路径，按图中箭头连接。</small></div>'+pathBill(originKey,endKey,trail)+steps
+}
+$('findPair').onclick=()=>{
+let [a,b]=['fromN','toN'].map(k=>Object.keys(N).find(t=>same(en(t),$(k).value.trim())))
+if(a&&b&&a!==b){
+let paths=findWays(a,b)
+if(paths.length){ways=paths;originKey=a;endKey=b;$('pair').close();displayWay(0);return}}
+$('msg').textContent='No directed path found. Choose two different mapped metabolites.'
+}
+
+
 $('metabolites').innerHTML=Object.keys(N).map(k=>'<option value="'+esc(en(k))+'">').join('')
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return
 if(e.key==='Escape'){if(hub)closeHub();else $('back').click()}
@@ -629,32 +654,41 @@ if(!ids.length&&!plans[q])return '<div class="state"><b>能量账单</b><p>这�
 }
 function pathBill(a,b,arr){
 if(a==='Glucose'&&b==='Pyruvate')return planBill(1)
-if(a==='Pyruvate'&&b==='Glucose'&&arr.some(i=>E[i].abbr.includes('PEPCK')))return planBill(2)
+if(a==='Pyruvate'&&b==='Glucose'&&arr.includes(28))return planBill(2)
 let k=a,nums=[],skip=0,prev
 for(let i of arr){let v=E[i],reverse=v.b===k;k=reverse?v.a:v.b
 if(!v.rows.length){skip++;continue}
 for(let r of (reverse?[...v.rows].reverse():v.rows)){let id=+r[0].slice(1)*(reverse?-1:1);if(id!==prev)nums.push(id);prev=id}}
 return bill(nums,'所选路径每步一次',skip)
 }
-const traces=[
-['Glucose → pyruvate',1,['14:14','14:15'],['C1','C2','C3','C4','C5','C6'].map((k,i)=>[k,(i<3?'DHAP → ':'')+'G3P C'+[3,2,1,1,2,3][i]+' → Pyruvate C'+[3,2,1,1,2,3][i]])],
-['Acetyl-CoA → TCA',4,['16:22','16:26'],[['C1','羰基碳 → 柠檬酸 → 琥珀酸羧基 → OAA C1 或 C4'],['C2','甲基碳 → 柠檬酸 → 琥珀酸亚甲基 → OAA C2 或 C3']]],
-['Purine ring',11,['22:43','22:44'],['N1 Asp','C2 10-formyl-THF','N3 Gln','C4 Gly','C5 Gly','C6 CO₂','N7 Gly','C8 10-formyl-THF','N9 Gln'].map(s=>s.split(' '))],
-['Pyrimidine ring',11,['22:55'],['N1 Asp','C2 HCO₃⁻','N3 Gln','C4 Asp','C5 Asp','C6 Asp'].map(s=>s.split(' '))],
-['Urea nitrogen',10,['18:25','18:28'],[['N · 1','NH₄⁺ → Carbamoyl-P → Citrulline → Arg → Urea'],['N · 2','Asp → Argininosuccinate → Arg → Urea']]],
-['Amino acid skeletons',9,['22:22','22:23'],[['Glu','α-KG'],['Asp','OAA'],['Ala','Pyruvate'],['Ser','3-PG']]]]
+const carbons=[
+['Glucose','CHO CHOH CHOH CHOH CHOH CH₂OH'],
+['G6P','CHO CHOH CHOH CHOH CHOH CH₂OⓅ'],
+['F6P','CH₂OH C(=O) CHOH CHOH CHOH CH₂OⓅ'],
+['F1,6BP','CH₂OⓅ C(=O) CHOH CHOH CHOH CH₂OⓅ'],
+['DHAP','CH₂OH C(=O) CH₂OⓅ'],
+['G3P','CHO CHOH CH₂OⓅ'],
+['1,3-BPG','C(=O)OⓅ CHOH CH₂OⓅ'],
+['3-PG','COO⁻ CHOH CH₂OⓅ'],
+['2-PG','COO⁻ CH(OⓅ) CH₂OH'],
+['PEP','COO⁻ C(OⓅ) CH₂'],
+['Pyruvate','COO⁻ C(=O) CH₃']]
 function track(i,j=0){
-if(i<0){tracing=null;jump(route);return}
-let [title,q,refs,atoms]=traces[i], [k,val]=atoms[j]
-jump(q)
-let list=i===0?range(1,10).filter(n=>n!==5||j<3):i===1?range(48,56):i===2?[80,81,82,83,84,85]:i===3?range(86,91):i===4?range(j?66:64,68):[]
-trail=E.flatMap((v,n)=>v.rows.some(t=>list.includes(+t[0].slice(1)))||i===5&&v.b===k||i===0&&j<3&&n===9?[n]:[]).filter(n=>i!==0||n!==(j<3?3:9))
-draw()
-info.innerHTML='<div class="state"><b>'+title+'</b><p>'+(i<2?'选择起始碳原子':i===4?'两个氮按来源区分，产物中等价。':'选择目标位置或产物查看来源')+'</p><div class="atoms">'+atoms.map(([l],n)=>'<button class="'+(j===n?'on':'')+'" onclick="track('+i+','+n+')">'+l+'</button>').join('')+'</div><h3>'+k+(i<2||i===4?' → ':' ← ')+val+'</h3><p>'+['丙酮酸羧基为 C1，甲基为 C3。两组三碳片段分别形成一分子丙酮酸。','第一轮不释放这两个碳。琥珀酸对称，后续不能指定唯一位置。','按嘌呤环编号标出供体。','C2 和 N3 经氨甲酰磷酸进入环。','两种氮汇入精氨酸，再释放尿素。','追踪碳骨架来源，不推断每个碳的位置。'][i]+'</p>'+refs.map(pageBtn).join('')+'<button onclick="track(-1)">退出追踪</button></div>';info.scrollTop=0
+jump(1);if(i<0)return
+let atom=[3,2,1,1,2,3][j],seq=j<3?[0,1,2,9,10,4,5,6,7,8]:[0,1,2,3,4,5,6,7,8]
+trail=seq;draw()
+let rows=carbons.filter(([k])=>j<3||k!=='DHAP').map(([k,f],idx)=>{
+let n=idx<4?j+1:atom
+let line=f.split(' ').map((s,m)=>(m?(k==='PEP'&&m===2?'=':'–'):'')+(m===n-1?s.replace('C','<mark>C</mark>'):s)).join('')
+return '<div class="carbon">'+(idx?'<small>↓ '+E[seq[idx-1]].abbr+'</small>':'')+'<b>'+k+' · C'+n+'</b><div>'+line+'</div></div>'
+}).join('')
+info.innerHTML='<h2>糖酵解碳追踪</h2><div class="atoms">'+Array.from({length:6},(_,n)=>'<button class="'+(n===j?'on':'')+'" onclick="track(0,'+n+')">C'+(n+1)+'</button>').join('')+'</div><p>葡萄糖 C'+(j+1)+' → 丙酮酸 C'+atom+'。橙色标出同一个碳。Ⓟ 表示磷酸基。开链简式按碳编号排列，省略立体构型。</p><button onclick="track(-1)">退出追踪</button>'+rows+pageBtn('14:14')+pageBtn('14:15')
+info.scrollTop=0
 }
+
 $('lens').innerHTML=lenses.map(([v],i)=>(i===1?'<optgroup label="Organelles">':i===7?'</optgroup><optgroup label="Tissues">':'')+'<option value="'+i+'">'+v+'</option>').join('')+'</optgroup>'
 $('lens').onchange=()=>{lens=+$('lens').value;jump(-1)}
-$('traceMenu').innerHTML='<option value="-1">Atom tracing</option>'+traces.map(([v],i)=>'<option value="'+i+'">'+v+'</option>').join('')
+$('traceMenu').innerHTML='<option value=-1>Carbon tracing</option><option value=0>Glucose → pyruvate</option>'
 $('traceMenu').onchange=e=>{track(+e.target.value);e.target.value=-1}
 $('plan').innerHTML='<option value="-1">Two metabolites</option>'+english.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')
 $('plan').onchange=()=>{if(+$('plan').value>=0){let i=+$('plan').value;$('pair').close();jump(i);info.innerHTML=planBill(i)+info.innerHTML;$('plan').value=-1}}
