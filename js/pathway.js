@@ -444,8 +444,8 @@ if(!via){let f=15/Math.hypot(B.x-A.x,B.y-A.y),dx=(B.x-A.x)*f,dy=(B.y-A.y)*f;d='M
 else if(v.geometry)d=v.geometry;else{let len=document.createElementNS('http://www.w3.org/2000/svg','path');len.setAttribute('d',d);let l=len.getTotalLength(),q=[]
 for(let j=0;j<=60;j++){let pt=len.getPointAtLength(15+(l-30)*j/60);q.push(pt.x+','+pt.y)}d=v.geometry='M'+q.join(' L')}
 let [nx,ny]=nearArrow(A,B,v,d);lx=nx;ly=ny
-let level=trend(v)
-if(phys&&sel===''&&!trail.length){hit=level!==0;if(level===1)c='#008366';if(level===-1)c='#bd4056'}
+let level=trend(v);if(lens&&!trail.length&&sel===''&&!relevant(v))hit=false
+if(phys&&sel===''&&!trail.length){hit=level!==0&&relevant(v);if(level===1)c='#008366';if(level===-1)c='#bd4056'}
 let g='<g data="'+i+'" opacity="'+(hit?1:.18)+'"><title>'+v.abbr+'</title>'
 paths+=g+'<path d="'+d+'" stroke="transparent" fill="none" stroke-width="20"/><path class="line" d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+(sel===i||trail.includes(i)||phys&&Math.abs(level)===1?6:v.summary?2.3:3.3)+'" '+(v.ctrl||v.summary||abbr.includes('· B')||abbr==='C rearrangement'?'stroke-dasharray="8 6"':'')+' marker-end="url(#h'+r+')" '+(rev?'marker-start="url(#h'+r+')"':'')+'/></g>'
 if(phys&&Math.abs(level)===1)texts+=g+label(lx-v.abbr.length*4.5-12,ly,level===1?'↑':'↓',c,21)+'</g>'
@@ -531,7 +531,7 @@ h='<small>'+english[v.m]+' · '+esc(v.abbr)+'</small>'+(ports[sel]?'<p>'+ports[s
 if(typeof sel==='string'&&sel&&byNode[sel]){
 let p=byNode[sel];h=identity(p)+(p.hub?'<button onclick="showHub(byNode[sel])">◎ 查看放射图</button>':'')+comparisons(p)+h.slice(h.indexOf('<button'))
 }else if(sel!==''&&typeof sel==='number')h+=E[sel].rows.map(t=>structureCompare(t[0])).join('')
-info.innerHTML=(sel===''?stateCard():'')+h;info.scrollTop=0
+info.innerHTML=(sel===''&&!trail.length?lensCard()+stateCard():'')+h;info.scrollTop=0
 }
 function frameView([a,b,c,d]){
 z=Math.min((svg.clientWidth-24)/c,(svg.clientHeight-28)/d,1.55);x=svg.clientWidth/2-(a+c/2)*z;y=svg.clientHeight/2-(b+d/2)*z;trans()
@@ -541,7 +541,7 @@ function jump(i,retain=false){closeHub();
 route=Number(i);if(!retain)sel='';trail=[]
 $('areas').value=route
 document.querySelectorAll('#routes [data-area]').forEach(b=>b.classList.toggle('on',Number(b.dataset.area)===route))
-draw();detail();fit()
+draw();detail();fit();document.querySelector("#routes .on")?.scrollIntoView({block:"nearest",inline:"nearest"})
 }
 function choose(k,pan=false){closeHub();
 k=String(k)
@@ -565,14 +565,14 @@ info.innerHTML='<small>'+esc(t[2])+'</small><h2>'+esc(t[1])+'</h2><p>已定位�
 }
 $('areas').innerHTML='<option value="-2">Central metabolism</option><option value="-1">Whole map</option>'+english.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')
 $('areas').onchange=e=>jump(e.target.value)
-$('routes').innerHTML=[-2,-1,1,4,6,10,11,14].map(i=>'<button data-area="'+i+'" onclick="jump('+i+')">'+(i===-2?'Central metabolism':i===-1?'Whole map':english[i])+'</button>').join('')
+$('routes').innerHTML=[-2,-1,...english.map((_,i)=>i)].map(i=>'<button data-area="'+i+'" onclick="jump('+i+')">'+(i===-2?'Central metabolism':i===-1?'Whole map':english[i])+'</button>').join('')
 function pair(){closeHub();$('fromN').value=start?en(start):'';$('msg').textContent='';$('pair').showModal()}
 $('findPair').onclick=()=>{
 let keys=['fromN','toN'].map(k=>Object.keys(N).find(t=>same(en(t),$(k).value.trim()))),[a,b]=keys
 if(a&&b&&a!==b){
 let q=[[a,[]]],seen=new Set([a])
 for(let [k,arr] of q){if(k===b){
-trail=arr;sel='';$('pair').close();draw();detail()
+trail=arr;sel='';$('pair').close();draw();detail();info.innerHTML=pathBill(a,b,arr)+info.innerHTML
 let p=arr.flatMap(i=>[N[E[i].a],N[E[i].b],{x:E[i].lx,y:E[i].ly}]),xx=p.map(p=>p.x),yy=p.map(p=>p.y),l=Math.min(...xx),u=Math.min(...yy)
 return frameView([l-150,u-115,Math.max(...xx)-l+300,Math.max(...yy)-u+230])}
 E.forEach((v,i)=>{let t=v.a===k?v.b:v.b===k&&v.rev?v.a:null;if(t&&!v.ctrl&&!seen.has(t)){seen.add(t);q.push([t,arr.concat(i)])}})
@@ -584,6 +584,83 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
 if(e.key==='Escape'){if(hub)closeHub();else $('back').click()}
 if(!hub&&N[sel]&&['BracketLeft','BracketRight'].includes(e.code)){let a=[...new Set(E.filter(v=>related(v,sel)).map(v=>v.m))];jump(a[(a.indexOf(route)+(e.code==='BracketLeft'?-1:1)+a.length)%a.length],true)}
 })
+let lens=0,receipt='',tracing=null
+const lenses=[
+['All locations',[],[],[]],
+['Cytosol',[],[],['14:12','20:10']],
+['Mitochondrial matrix',[],[],['16:22','18:24']],
+['Inner mitochondrial membrane',[],[],['19-I:26','19-I:73']],
+['Peroxisome',[6],[],['17:43','17:44','17:45'],'显示与线粒体共用的 β 氧化四步骨架。过氧化物酶体首步电子交给氧，不按呼吸链计能。'],
+['Chloroplast',[13,14],[],['19-II:50','20:64']],
+['Endoplasmic reticulum',[],[30,110],['20:13','21:49']],
+['Liver',[0,1,2,6,7,10,17,19],[47],['18:24','23:38','23:41','23:45'],'进食与禁食时的相关通路，非同时增强。'],
+['Skeletal muscle',[0,1,5],[11,76],['23:25','23:26','19-I:79']],
+['Adipose tissue',[18],[28],['17:8','23:39','23:41'],'重点显示脂肪储存和动员。'],
+['Heart',[1,4,5,6],[],['23:27','23:28'],'心肌氧化葡萄糖、脂肪酸和酮体。酮体生成不作心肌活动标记。'],
+['Brain',[1,4,5],[],['23:29','23:30'],'平时主要利用葡萄糖，长期禁食可利用 β-羟丁酸。']]
+function relevant(v){
+if(!lens)return true
+let [,ms,nums]=lenses[lens]
+if(lens===4)return v.rows.some(t=>+t[0].slice(1)>=57&&+t[0].slice(1)<=60)
+if(lens===9&&v.raw.includes(links[1440]))return true;if(lens>=7&&[1,20].includes(v.m))return v.rows.some(t=>+t[0].slice(1)<=10||t[0]==='R011'&&lens===8)
+if(lens===9)return v.m===18||v.raw.includes(links[1440])
+if(lens===7&&v.m===10)return v.rows.some(t=>/^R06[4-8]$/.test(t[0]))
+if(lens===5)return ms.includes(v.m)||v.rows.some(t=>t[11].includes('叶绿体'))
+return ms.includes(v.m)||v.rows.some(t=>nums.includes(+t[0].slice(1))||[null,/胞质|细胞质/,/线粒体基质|肝线粒体/,/线粒体内膜/,null,null,/内质网/][lens]?.test(t[11]))
+}
+function lensCard(){
+if(!lens)return ''
+let [t,,,refs,note]=lenses[lens],a=[...new Set(E.filter(relevant).map(v=>v.m))]
+return '<div class="state"><b>'+t+'</b><p>高亮课件涉及的代表过程。淡色表示未选中，不表示该处不存在反应。</p>'+(note||'')+a.map(j=>button(':'+j,groups[j])).join('')+refs.map(pageBtn).join('')+'</div>'
+}
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i)
+const plans={1:[...range(1,5),...range(6,10).flatMap(i=>[i,i])],4:[48,49,50,51,52,53,56,54,55],3:[39,40,41],6:[57,58,59,60],10:[64,65,66,67,68],2:[20,21,-9,-8,-7,-6,20,21,-9,-8,-7,-6,-5,-4,25,-2,30]}
+function bill(nums,caption,skip=0){
+let totals={},a=nums.map(i=>db[Math.abs(i)-1])
+for(let [i,t] of a.entries())for(let {p,j,count} of byReaction[t[0]]||[]){
+if(j>1||!['ATP','ADP','AMP','GTP','GDP','UTP','UDP','NADH','NADPH','FADH2','QH2','CTP','PPi'].map(norm).includes(norm(p.key)))continue
+let w=totals[p.key]??=[0,0];w[nums[i]<0?1-j:j]+=Number(count)||1
+}
+return '<div class="state"><b>能量账单 · '+caption+'</b><table><tr><th>分子</th><th>消耗</th><th>生成</th><th>净额</th></tr>'+Object.entries(totals).map(([k,[u,v]])=>'<tr><td>'+k+'</td><td>'+u+'</td><td>'+v+'</td><td>'+(v>u?'+':'')+(v-u)+'</td></tr>').join('')+'</table><small>按反应式计数，不折算氧化磷酸化 ATP。'+(skip?'未计入 '+skip+' 个缺少计量的步骤。':'')+'</small><details><summary>计入步骤</summary>'+nums.map(i=>(i<0?'← ':'')+db[Math.abs(i)-1][0]).join(' · ')+'</details></div>'
+}
+function planBill(q){
+let edges=E.filter(v=>v.m===q),ids=[...new Set(edges.flatMap(v=>v.rows.map(t=>+t[0].slice(1))))]
+if(!ids.length&&!plans[q])return '<div class="state"><b>能量账单</b><p>这组关系没有可配平的完整反应，不能据此计算净收支。</p></div>';return bill(plans[q]||ids,({1:'每个葡萄糖',2:'两个丙酮酸 · PEPCK-M',3:'氧化段一次',4:'一轮循环',6:'一轮 β 氧化',10:'每个尿素'})[q]||'各已记录反应各一次，非生理净通量',plans[q]?0:edges.filter(v=>!v.rows.length).length)
+}
+function pathBill(a,b,arr){
+if(a==='Glucose'&&b==='Pyruvate')return planBill(1)
+if(a==='Pyruvate'&&b==='Glucose'&&arr.some(i=>E[i].abbr.includes('PEPCK')))return planBill(2)
+let k=a,nums=[],skip=0,prev
+for(let i of arr){let v=E[i],reverse=v.b===k;k=reverse?v.a:v.b
+if(!v.rows.length){skip++;continue}
+for(let r of (reverse?[...v.rows].reverse():v.rows)){let id=+r[0].slice(1)*(reverse?-1:1);if(id!==prev)nums.push(id);prev=id}}
+return bill(nums,'所选路径每步一次',skip)
+}
+const traces=[
+['Glucose → pyruvate',1,['14:14','14:15'],['C1','C2','C3','C4','C5','C6'].map((k,i)=>[k,(i<3?'DHAP → ':'')+'G3P C'+[3,2,1,1,2,3][i]+' → Pyruvate C'+[3,2,1,1,2,3][i]])],
+['Acetyl-CoA → TCA',4,['16:22','16:26'],[['C1','羰基碳 → 柠檬酸 → 琥珀酸羧基 → OAA C1 或 C4'],['C2','甲基碳 → 柠檬酸 → 琥珀酸亚甲基 → OAA C2 或 C3']]],
+['Purine ring',11,['22:43','22:44'],['N1 Asp','C2 10-formyl-THF','N3 Gln','C4 Gly','C5 Gly','C6 CO₂','N7 Gly','C8 10-formyl-THF','N9 Gln'].map(s=>s.split(' '))],
+['Pyrimidine ring',11,['22:55'],['N1 Asp','C2 HCO₃⁻','N3 Gln','C4 Asp','C5 Asp','C6 Asp'].map(s=>s.split(' '))],
+['Urea nitrogen',10,['18:25','18:28'],[['N · 1','NH₄⁺ → Carbamoyl-P → Citrulline → Arg → Urea'],['N · 2','Asp → Argininosuccinate → Arg → Urea']]],
+['Amino acid skeletons',9,['22:22','22:23'],[['Glu','α-KG'],['Asp','OAA'],['Ala','Pyruvate'],['Ser','3-PG']]]]
+function track(i,j=0){
+if(i<0){tracing=null;jump(route);return}
+let [title,q,refs,atoms]=traces[i], [k,val]=atoms[j]
+jump(q)
+let list=i===0?range(1,10).filter(n=>n!==5||j<3):i===1?range(48,56):i===2?[80,81,82,83,84,85]:i===3?range(86,91):i===4?range(j?66:64,68):[]
+trail=E.flatMap((v,n)=>v.rows.some(t=>list.includes(+t[0].slice(1)))||i===5&&v.b===k||i===0&&j<3&&n===9?[n]:[]).filter(n=>i!==0||n!==(j<3?3:9))
+draw()
+info.innerHTML='<div class="state"><b>'+title+'</b><p>'+(i<2?'选择起始碳原子':i===4?'两个氮按来源区分，产物中等价。':'选择目标位置或产物查看来源')+'</p><div class="atoms">'+atoms.map(([l],n)=>'<button class="'+(j===n?'on':'')+'" onclick="track('+i+','+n+')">'+l+'</button>').join('')+'</div><h3>'+k+(i<2||i===4?' → ':' ← ')+val+'</h3><p>'+['丙酮酸羧基为 C1，甲基为 C3。两组三碳片段分别形成一分子丙酮酸。','第一轮不释放这两个碳。琥珀酸对称，后续不能指定唯一位置。','按嘌呤环编号标出供体。','C2 和 N3 经氨甲酰磷酸进入环。','两种氮汇入精氨酸，再释放尿素。','追踪碳骨架来源，不推断每个碳的位置。'][i]+'</p>'+refs.map(pageBtn).join('')+'<button onclick="track(-1)">退出追踪</button></div>';info.scrollTop=0
+}
+$('lens').innerHTML=lenses.map(([v],i)=>(i===1?'<optgroup label="Organelles">':i===7?'</optgroup><optgroup label="Tissues">':'')+'<option value="'+i+'">'+v+'</option>').join('')+'</optgroup>'
+$('lens').onchange=()=>{lens=+$('lens').value;jump(-1)}
+$('traceMenu').innerHTML='<option value="-1">Atom tracing</option>'+traces.map(([v],i)=>'<option value="'+i+'">'+v+'</option>').join('')
+$('traceMenu').onchange=e=>{track(+e.target.value);e.target.value=-1}
+$('plan').innerHTML='<option value="-1">Two metabolites</option>'+english.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')
+$('plan').onchange=()=>{if(+$('plan').value>=0){let i=+$('plan').value;$('pair').close();jump(i);info.innerHTML=planBill(i)+info.innerHTML;$('plan').value=-1}}
+
+
+
 window.onresize=()=>hub?fitHub():fit()
 const norm=t=>String(t||'').normalize('NFKC').replace(/−/g,'-').toLowerCase().replace(/[\s,′’'-]/g,'')
 const glossary={'生物素':'Biotin','硫辛酰胺':'Lipoamide','铁硫中心':'Iron–sulfur center','Rieske 铁硫中心':'Rieske iron–sulfur center','铜中心':'Copper center','血红素':'Heme','分支末端寡糖':'Branch-end oligosaccharide','转移至邻链的糖基':'Transferred glycosyl group','α-1,6 分支残基':'Branch residue','去分支糖链':'Debranched chain','糖基化引物':'Primer','直链糖原':'Linear glycogen','α-1,6 分支糖原':'Branched glycogen','缩短两碳的脂酰CoA':'Shortened fatty acyl-CoA','光子':'Photon','2-磷酸乙醇酸':'2-Phosphoglycolate','氧化型Cyt c':'Oxidized Cyt c','还原型Cyt c':'Reduced Cyt c','柠檬酸':'Citrate','乙酰CoA':'Acetyl-CoA','长链脂肪酸':'Long-chain fatty acids','肌肉 AMP':'AMP','肌肉 ATP':'ATP','肝脏葡萄糖':'Glucose','PP1 去磷酸化':'PP1','GSK3 磷酸化':'GSK3','琥珀酰CoA':'Succinyl-CoA','丙二酸':'Malonate','棕榈酰CoA':'Palmitoyl-CoA','ATP 对抗 CTP':'ATP','甲氨蝶呤':'Methotrexate','氨基蝶呤':'Aminopterin','甲氧苄啶':'Trimethoprim','CO₂ 氨甲酰化':'CO₂','还原型硫氧还蛋白':'Reduced thioredoxin','胰岛素':'Insulin','胰高血糖素':'Glucagon','寡霉素':'Oligomycin'}
